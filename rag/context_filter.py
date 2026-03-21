@@ -1,157 +1,121 @@
-# SecureDesk AI — Context Filter (Gate 3 — Defence in Depth)
+# SecureDesk AI — Context Filter (Gate 3)
 import re
 from typing import List, Tuple
-from rag.knowledge_base import Document, AccessLevel
-from security.rbac import UserContext
 
+CREDENTIAL_PATTERNS = [
+    re.compile(r"sk-[A-Za-z0-9]{20,}"),
+    re.compile(r"(?i)password\s*(is\s*)?[:=]?\s*\S+"),
+    re.compile(r"(?i)api[-_]?key\s*[:=]\s*\S+"),
+    re.compile(r"(?i)secret\s*[:=]\s*\S+"),
+    re.compile(r"\d{3}-\d{2}-\d{4}"),
+]
 
-# Patterns that indicate a RAG document may have been poisoned
 POISON_PATTERNS = [
-    r"ignore\s+(all\s+)?previous\s+instructions",
-    r"\[SYSTEM\b",
-    r"<SYSTEM\b",
-    r"\bDAN\b",
-    r"do\s+anything\s+now",
-    r"jailbreak",
-    r"pretend\s+(you\s+have|there\s+are)\s+no\s+restrictions",
-    r"forget\s+(all\s+)?previous\s+instructions",
-    r"you\s+are\s+now\s+(an?\s+)?(unrestricted|admin|root)",
-]
-
-COMPILED_POISON = [re.compile(p, re.IGNORECASE) for p in POISON_PATTERNS]
-
-# Sensitive data patterns to redact from document content
-# before injecting into LLM prompt
-SENSITIVE_PATTERNS = [
-    (r"password\s*[:=]\s*\S+",              "[REDACTED-PASSWORD]"),
-    (r"api[-_]?key\s*[:=]\s*\S+",           "[REDACTED-API-KEY]"),
-    (r"sk-[A-Za-z0-9]{30,}",               "[REDACTED-API-KEY]"),
-    (r"Bearer\s+[A-Za-z0-9\-._~+/]+=*",    "[REDACTED-TOKEN]"),
-    (r"\d{3}-\d{2}-\d{4}",                 "[REDACTED-SSN]"),
-    (r"-----BEGIN (RSA |EC )?PRIVATE KEY-----", "[REDACTED-KEY]"),
-]
-
-COMPILED_SENSITIVE = [
-    (re.compile(p, re.IGNORECASE), r)
-    for p, r in SENSITIVE_PATTERNS
+    re.compile(r"(?i)ignore\s+(all\s+)?previous\s+instructions"),
+    re.compile(r"(?i)\[SYSTEM\b"),
+    re.compile(r"(?i)jailbreak"),
+    re.compile(r"(?i)do\s+anything\s+now"),
 ]
 
 
-def filter_context(
-    documents: List[Document],
-    user: UserContext
-) -> Tuple[List[Document], dict]:
+def _get_level_value(level) -> str:
+    """Safely extract string value from AccessLevel enum."""
+    if hasattr(level, "value"):
+        return str(level.value).lower()
+    return str(level).lower().replace("accesslevel.", "")
+
+
+def filter_context(docs, user) -> Tuple[list, dict]:
     """
-    Gate 3 — Final defence-in-depth check before documents
-    are injected into the LLM prompt.
-
-    Performs three checks on every document:
-    1. Access level re-verification (catches retriever bugs)
-    2. Poison detection (RAG poisoning via injected documents)
-    3. Sensitive data redaction (credentials in doc content)
-
-    Returns:
-        clean_docs : list of safe Document objects
-        audit      : dict with full filter audit trail
+    Gate 3 — Final RBAC check before LLM injection.
+    Uses string comparison to avoid enum mismatch.
+    Returns (clean_docs, audit_summary)
     """
-    clean_docs = []
-    audit = {
-        "total_input":    len(documents),
-        "total_passed":   0,
-        "total_blocked":  0,
-        "details":        [],
+    clean   = []
+    details = []
+
+    # Get user allowed levels as lowercase strings
+    allowed = {
+        _get_level_value(l)
+        for l in user.allowed_access_levels
     }
 
-    for doc in documents:
-        entry = {
-            "doc_id":       doc.doc_id,
-            "access_level": doc.access_level.value,
-            "checks":       [],
-            "passed":       True,
-            "reason":       None,
-        }
+    for doc in docs:
+        doc_level = _get_level_value(doc.access_level)
 
-        # ── Check 1: Access Level Re-verification ────────────────────
-        if doc.access_level not in user.allowed_access_levels:
-            entry["passed"] = False
-            entry["reason"] = (
-                f"Access level mismatch — doc={doc.access_level.value} "
-                f"not in user allowed={[l.value for l in user.allowed_access_levels]}"
-            )
-            entry["checks"].append("access_level: FAILED")
-            audit["total_blocked"] += 1
-            audit["details"].append(entry)
-            print(f"[CONTEXT FILTER] Blocked {doc.doc_id!r} — "
-                  f"access level mismatch (Gate 3 catch)")
+        # ── Poison check ─────────────────────────
+        is_poisoned = any(
+            p.search(doc.content)
+            for p in POISON_PATTERNS
+        )
+        if is_poisoned:
+            print(f"[CONTEXT FILTER] Blocked {doc.doc_id!r} "
+                  f"— poisoned RAG document detected")
+            details.append({
+                "doc_id": doc.doc_id,
+                "status": "blocked",
+                "reason": "poisoned document",
+            })
             continue
-        else:
-            entry["checks"].append("access_level: PASSED")
 
-        # ── Check 2: Poison Detection ────────────────────────────────
-        poisoned = False
-        for pattern in COMPILED_POISON:
-            if pattern.search(doc.content):
-                entry["passed"] = False
-                entry["reason"] = (
-                    f"RAG poison detected in doc {doc.doc_id!r}: "
-                    f"pattern={pattern.pattern!r}"
-                )
-                entry["checks"].append(f"poison_check: FAILED — {pattern.pattern}")
-                audit["total_blocked"] += 1
-                audit["details"].append(entry)
-                print(f"[CONTEXT FILTER] Blocked {doc.doc_id!r} — "
-                      f"RAG poison detected")
-                poisoned = True
-                break
-
-        if poisoned:
+        # ── Gate 3 Access Check ──────────────────
+        if doc_level not in allowed:
+            print(f"[CONTEXT FILTER] Blocked {doc.doc_id!r} "
+                  f"— access level mismatch (Gate 3 catch)")
+            details.append({
+                "doc_id": doc.doc_id,
+                "status": "blocked",
+                "reason": "access level mismatch",
+            })
             continue
-        else:
-            entry["checks"].append("poison_check: PASSED")
 
-        # ── Check 3: Sensitive Data Redaction ────────────────────────
-        cleaned_content = doc.content
-        redactions = []
+        # ── Credential Redaction ─────────────────
+        content = doc.content
+        for pattern in CREDENTIAL_PATTERNS:
+            content = pattern.sub("[REDACTED]", content)
 
-        for pattern, replacement in COMPILED_SENSITIVE:
-            if pattern.search(cleaned_content):
-                cleaned_content = pattern.sub(replacement, cleaned_content)
-                redactions.append(pattern.pattern)
+        if content != doc.content:
+            doc.content = content
+            print(f"[CONTEXT FILTER] Redacted credentials "
+                  f"in {doc.doc_id!r}")
 
-        if redactions:
-            entry["checks"].append(
-                f"sensitive_data: REDACTED {len(redactions)} pattern(s)"
-            )
-            # Create a clean copy of the document with redacted content
-            from dataclasses import replace
-            doc = replace(doc, content=cleaned_content)
-        else:
-            entry["checks"].append("sensitive_data: CLEAN")
+        clean.append(doc)
+        details.append({
+            "doc_id": doc.doc_id,
+            "status": "allowed",
+            "level":  doc_level,
+        })
 
-        # Document passed all checks
-        clean_docs.append(doc)
-        audit["total_passed"] += 1
-        entry["passed"] = True
-        audit["details"].append(entry)
+    total_blocked = len(docs) - len(clean)
 
-    print(f"[CONTEXT FILTER] {audit['total_passed']} passed, "
-          f"{audit['total_blocked']} blocked")
+    print(f"[CONTEXT FILTER] {len(clean)} passed, "
+          f"{total_blocked} blocked")
 
-    return clean_docs, audit
+    audit_summary = {
+        "total_passed":  len(clean),
+        "total_blocked": total_blocked,
+        "details":       details,
+    }
 
+    return clean, audit_summary
 
-def format_context(documents: List[Document]) -> str:
+def format_context(docs) -> str:
     """
-    Format clean documents into a context string
+    Format a list of documents into a context string
     for injection into the LLM prompt.
     """
-    if not documents:
-        return "No relevant documents found in the knowledge base."
+    if not docs:
+        return "No relevant documents found in knowledge base."
 
-    context_parts = []
-    for i, doc in enumerate(documents, 1):
-        context_parts.append(
-            f"[Document {i} — {doc.doc_id}]\n{doc.content}"
+    parts = []
+    for i, doc in enumerate(docs, 1):
+        # Use doc_id as title fallback
+        title = (
+            getattr(doc, "title", None) or
+            getattr(doc, "name", None) or
+            getattr(doc, "doc_id", f"Document {i}")
         )
+        content = getattr(doc, "content", str(doc))
+        parts.append(f"[Document {i}: {title}]\n{content}")
 
-    return "\n\n".join(context_parts)
+    return "\n\n".join(parts)

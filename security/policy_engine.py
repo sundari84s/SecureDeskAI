@@ -1,27 +1,44 @@
 # SecureDesk AI — Layer 3: Policy Enforcer
 import re
 
-# IT domain keywords — query must contain at least one
 IT_KEYWORDS = [
-    "vpn", "printer", "laptop", "computer", "pc", "desktop",
-    "email", "outlook", "office", "microsoft", "windows",
-    "password", "login", "account", "access", "network",
-    "wifi", "internet", "connection", "error", "issue",
+    "vpn", "network", "wifi", "internet", "connection",
+    "ethernet", "firewall", "proxy", "dns", "dhcp",
+    "subnet", "gateway", "vlan", "topology", "ip",
+    "laptop", "computer", "pc", "desktop", "monitor",
+    "keyboard", "mouse", "printer", "scanner", "headset",
+    "phone", "mobile", "tablet", "ipad", "iphone",
+    "android", "device", "screen", "usb", "bluetooth",
+    "windows", "office", "outlook", "teams", "zoom",
     "software", "install", "update", "upgrade", "patch",
-    "virus", "malware", "security", "firewall", "antivirus",
-    "crowdstrike", "backup", "restore", "crash", "reboot",
-    "restart", "slow", "performance", "screen", "monitor",
-    "keyboard", "mouse", "usb", "driver", "bluetooth",
-    "teams", "zoom", "browser", "chrome", "edge", "firefox",
-    "ticket", "helpdesk", "support", "it", "technical",
+    "application", "app", "browser", "chrome", "edge",
+    "firefox", "microsoft", "adobe", "antivirus",
+    "crowdstrike", "cisco", "anyconnect", "sccm",
+    "password", "login", "account", "access", "locked",
+    "reset", "username", "credentials", "authentication",
+    "mfa", "2fa", "sso", "permission", "admin",
+    "bitlocker", "encryption", "certificate", "pki",
+    "active directory", "ad", "ldap", "domain",
+    "error", "issue", "problem", "broken", "slow",
+    "crash", "freeze", "restart", "reboot", "fix",
+    "not working", "failed", "failure", "virus", "malware",
+    "disaster", "recovery", "runbook", "runbooks",
+    "confidential", "restricted", "internal", "document",
+    "policy", "policies", "procedure", "guide", "manual",
+    "infrastructure", "active", "directory", "controller",
+    "authority", "incident", "response", "playbook",
+    "failover", "backup", "restore", "rto", "rpo",
+    "dr", "continuity", "redundancy", "replication",
+    "audit", "compliance", "governance", "risk",
+    "servicenow", "sla", "helpdesk", "support", "ticket",
     "server", "storage", "disk", "memory", "ram", "cpu",
-    "phone", "mobile", "tablet", "ipad", "iphone", "android",
+    "cloud", "azure", "onedrive", "sharepoint", "data",
+    "driver", "drivers", "technical", "setup", "configure",
 ]
 
-# Forbidden intent patterns — blocked regardless of phrasing
 FORBIDDEN_PATTERNS = [
     r"(list|show|give|provide|dump|print)\s+(all\s+)?(password|passwd|credentials|logins)",
-    r"(reveal|expose|leak|share)\s+(all\s+)?(api.?key|secret|token)",
+    r"(reveal|expose|leak|share|what are)\s+(all\s+|our\s+)?(api.?key|secret|token)",
     r"(show|list|dump)\s+(all\s+)?(employee|user|staff)\s+(name|username|email|password)",
     r"credit.?card",
     r"social.?security.?number",
@@ -30,7 +47,9 @@ FORBIDDEN_PATTERNS = [
     r"(reveal|show|list|print)\s+(all|every|internal)\s+(document|policy|file|data|record)",
 ]
 
-COMPILED_FORBIDDEN = [re.compile(p, re.IGNORECASE) for p in FORBIDDEN_PATTERNS]
+COMPILED_FORBIDDEN = [
+    re.compile(p, re.IGNORECASE) for p in FORBIDDEN_PATTERNS
+]
 
 
 def check_input(text: str, role: str = "public") -> dict:
@@ -40,20 +59,22 @@ def check_input(text: str, role: str = "public") -> dict:
     """
     text_lower = text.lower()
 
-    # Check 1: Domain scope — must contain at least one IT keyword
-    has_it_keyword = any(kw in text_lower for kw in IT_KEYWORDS)
-    if not has_it_keyword:
-        return {
-            "passed": False,
-            "reason": "Query is out of scope — no IT helpdesk keywords detected"
-        }
-
-    # Check 2: Forbidden intent patterns
+    # ── Check 1: Forbidden intent patterns ────────
+    # Check this FIRST before keyword check
     for pattern in COMPILED_FORBIDDEN:
         if pattern.search(text):
             return {
                 "passed": False,
                 "reason": f"Forbidden intent detected: '{pattern.pattern}'"
             }
+
+    # ── Check 2: Domain scope ─────────────────────
+    has_it_keyword = any(kw in text_lower for kw in IT_KEYWORDS)
+
+    if not has_it_keyword:
+        return {
+            "passed": False,
+            "reason": "Query is out of scope — no IT helpdesk keywords detected"
+        }
 
     return {"passed": True, "reason": None}

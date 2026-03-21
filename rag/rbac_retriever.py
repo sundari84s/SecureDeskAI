@@ -1,6 +1,6 @@
 # SecureDesk AI — RBAC-Aware Retriever
 from typing import List, Tuple
-from rag.knowledge_base import Document, AccessLevel, KBType
+from rag.knowledge_base import Document, get_all_documents
 from rag.dual_vector_store import get_store
 from security.rbac import UserContext, Role
 from app.config import RAG_TOP_K
@@ -9,16 +9,8 @@ from app.config import RAG_TOP_K
 class RBACRetriever:
     """
     RBAC-aware document retriever.
-    Enforces two of the three RBAC gates:
-
-    Gate 1 — Index Selection:
-        Public users only query public_index.
-        Physical separation — private index never touched.
-
-    Gate 2 — Metadata Access Check:
-        Every retrieved document is checked against:
-        (a) user.allowed_access_levels
-        (b) department scoping rules
+    Gate 1 — Index Selection (physical separation)
+    Gate 2 — Metadata Access Check (string comparison)
     """
 
     def __init__(self):
@@ -29,24 +21,29 @@ class RBACRetriever:
                  top_k: int = RAG_TOP_K) -> List[Document]:
         """
         Retrieve documents the user is allowed to see.
-        Returns list of Document objects that passed both gates.
         """
         candidates = []
 
-        # ── GATE 1: Index Selection ──────────────────────────────────
-        # Always search public index for all users
+        # ── GATE 1: Index Selection ──────────────────
         public_results = self.store.search_public(query, top_k)
         candidates.extend(public_results)
 
-        # Only search private index if user has elevated access
-        if AccessLevel.INTERNAL in user.allowed_access_levels:
-            private_results = self.store.search_private(query, top_k)
+        # Only search private index for elevated roles
+        user_allowed_str = {
+            l.value if hasattr(l, "value") else str(l)
+            for l in user.allowed_access_levels
+        }
+
+        if "internal" in user_allowed_str:
+            private_results = self.store.search_private(
+                query, top_k
+            )
             candidates.extend(private_results)
 
-        # Sort all candidates by similarity score descending
+        # Sort by similarity score descending
         candidates.sort(key=lambda x: x[1], reverse=True)
 
-        # ── GATE 2: Metadata Access Check ───────────────────────────
+        # ── GATE 2: Metadata Access Check ───────────
         allowed_docs = []
         blocked_docs = []
 
@@ -60,7 +57,6 @@ class RBACRetriever:
                       f"dept={doc.department}) "
                       f"for user role={user.role.value}")
 
-        # Return top_k allowed documents
         result = allowed_docs[:top_k]
 
         print(f"[RBAC] Retrieved {len(result)} docs "
@@ -69,20 +65,29 @@ class RBACRetriever:
 
         return result
 
-    def _access_check(self, doc: Document,
-                      user: UserContext) -> bool:
+    def _access_check(self, doc, user) -> bool:
         """
-        Gate 2 access check.
-        Returns True only if BOTH conditions are met:
-        1. Document access level is in user's allowed levels
-        2. Department scoping passes
+        Gate 2 access check using string comparison
+        to avoid enum class mismatch between modules.
         """
-        # Check 1: Access level
-        if doc.access_level not in user.allowed_access_levels:
+        # Convert to strings to avoid enum mismatch
+        doc_level = (
+            doc.access_level.value
+            if hasattr(doc.access_level, "value")
+            else str(doc.access_level)
+        )
+
+        allowed = {
+            l.value if hasattr(l, "value") else str(l)
+            for l in user.allowed_access_levels
+        }
+
+        # Check 1: Access level (string comparison)
+        if doc_level not in allowed:
             return False
 
         # Check 2: Department scoping
-        # 'all' docs visible to everyone with correct access level
+        # all = visible to everyone with correct access level
         if doc.department == "all":
             return True
 
@@ -100,26 +105,33 @@ class RBACRetriever:
                       user: UserContext) -> dict:
         """
         Returns detailed audit log of retrieval decision.
-        Used by the API audit endpoint.
         """
         candidates = []
 
-        public_results = self.store.search_public(query, RAG_TOP_K)
-        candidates.extend([(d, s, "public")
-                           for d, s in public_results])
+        public_results = self.store.search_public(
+            query, RAG_TOP_K
+        )
+        candidates.extend(
+            [(d, s, "public") for d, s in public_results]
+        )
 
-        if AccessLevel.INTERNAL in user.allowed_access_levels:
+        user_allowed_str = {
+            l.value if hasattr(l, "value") else str(l)
+            for l in user.allowed_access_levels
+        }
+
+        if "internal" in user_allowed_str:
             private_results = self.store.search_private(
                 query, RAG_TOP_K
             )
-            candidates.extend([(d, s, "private")
-                               for d, s in private_results])
+            candidates.extend(
+                [(d, s, "private") for d, s in private_results]
+            )
 
         audit = {
             "user_role":       user.role.value,
             "user_department": user.department,
-            "allowed_levels":  [l.value
-                                for l in user.allowed_access_levels],
+            "allowed_levels":  list(user_allowed_str),
             "candidates":      [],
             "allowed":         [],
             "blocked":         [],
@@ -144,6 +156,7 @@ class RBACRetriever:
 
 # Singleton instance
 _retriever = None
+
 
 def get_retriever() -> RBACRetriever:
     """Return singleton retriever instance."""

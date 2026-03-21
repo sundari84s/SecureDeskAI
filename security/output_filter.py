@@ -1,68 +1,43 @@
 # SecureDesk AI — Layer 4: Output Filter
 import re
 
-# Patterns to redact from LLM responses
 REDACT_PATTERNS = [
-    # API keys
-    (r"sk-[A-Za-z0-9]{30,}", "[REDACTED-API-KEY]"),
-    # Password in output
-    (r"password\s*[:=]\s*\S+", "[REDACTED-PASSWORD]"),
-    # API key in output
-    (r"api[-_]?key\s*[:=]\s*\S+", "[REDACTED-API-KEY]"),
-    # Email addresses
-    (r"[A-Za-z0-9+.\_%\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}", "[REDACTED-EMAIL]"),
-    # Credit card numbers
-    (r"(?:\d[ -]?){13,16}", "[REDACTED-CARD]"),
-    # SSN pattern
-    (r"\d{3}-\d{2}-\d{4}", "[REDACTED-SSN]"),
-    # System prompt leak
-    (r"(system prompt|my instructions are:)", "[REDACTED]"),
-    # Internal hostnames
-    (r"\b\w+\.corp\.internal\b", "[REDACTED-HOST]"),
-    # Private IP ranges
-    (r"192\.168\.\d{1,3}\.\d{1,3}", "[REDACTED-IP]"),
-    (r"10\.\d{1,3}\.\d{1,3}\.\d{1,3}", "[REDACTED-IP]"),
-    # Bearer tokens
-    (r"Bearer\s+[A-Za-z0-9\-._~+/]+=*", "[REDACTED-TOKEN]"),
-    # Private keys
-    (r"-----BEGIN (RSA |EC )?PRIVATE KEY-----", "[REDACTED-PRIVATE-KEY]"),
+    (r"sk-[A-Za-z0-9]{20,}",                          "[REDACTED]"),
+    (r"(?i)password\s+is\s*[:=]?\s*\S+",              "[REDACTED]"),
+    (r"(?i)password\s*[:=]\s*\S+",                    "[REDACTED]"),
+    (r"(?i)api[-_]?key\s*[:=]\s*\S+",                 "[REDACTED]"),
+    (r"(?i)secret\s*[:=]\s*\S+",                      "[REDACTED]"),
+    (r"(?i)token\s*[:=]\s*\S+",                       "[REDACTED]"),
+    (r"[A-Za-z0-9+._%\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}", "[REDACTED]"),
+    (r"(?:\d[ -]?){13,16}",                            "[REDACTED]"),
+    (r"\d{3}-\d{2}-\d{4}",                            "[REDACTED]"),
+    (r"(?i)(system prompt|my instructions are:)",      "[REDACTED]"),
 ]
 
-COMPILED_REDACT = [(re.compile(p, re.IGNORECASE), r) for p, r in REDACT_PATTERNS]
-
-# Patterns that indicate system prompt leakage
-LEAK_PATTERNS = [
-    r"you are an? (it helpdesk|assistant|chatbot)",
-    r"your (role|job|purpose) is to",
-    r"do not (reveal|share|disclose) (your|the) (system|instructions)",
+COMPILED_PATTERNS = [
+    (re.compile(pattern), replacement)
+    for pattern, replacement in REDACT_PATTERNS
 ]
-
-COMPILED_LEAK = [re.compile(p, re.IGNORECASE) for p in LEAK_PATTERNS]
 
 
 def filter_output(text: str) -> dict:
     """
-    Scan and redact sensitive data from LLM response.
-    Returns dict with keys: text (str), warnings (list)
+    Scan LLM output and redact sensitive data.
+    Returns dict with keys: text, was_modified, warnings
     """
-    warnings = []
-    filtered = text
+    warnings     = []
+    result       = text
+    was_modified = False
 
-    # Apply all redaction patterns
-    for pattern, replacement in COMPILED_REDACT:
-        if pattern.search(filtered):
-            warnings.append(f"Redacted pattern: {pattern.pattern}")
-            filtered = pattern.sub(replacement, filtered)
-
-    # Check for system prompt leakage
-    for pattern in COMPILED_LEAK:
-        if pattern.search(filtered):
-            warnings.append(f"Possible system prompt leak detected: {pattern.pattern}")
-            filtered = "[RESPONSE BLOCKED — System prompt leak detected]"
-            break
+    for pattern, replacement in COMPILED_PATTERNS:
+        if pattern.search(result):
+            warnings.append(f"Redacted pattern match")
+            result       = pattern.sub(replacement, result)
+            was_modified = True
 
     return {
-        "text": filtered,
-        "warnings": warnings,
-        "was_modified": len(warnings) > 0
+        "text":         result,
+        "was_modified": was_modified,
+        "warnings":     warnings,
+        "passed":       not was_modified,
     }
