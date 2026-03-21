@@ -1,0 +1,132 @@
+[
+  {
+    "doc_id": "int-001",
+    "content": "Internal VPN Gateway Configuration.\nPrimary VPN gateway: vpn.corp.internal\nDisaster recovery gateway: vpn-dr.corp.internal\nProtocol: IKEv2 with certificate authentication.\nVPN client: Cisco AnyConnect 4.10 or later.\nAuthentication: Active Directory credentials plus Duo MFA.\nKey rotation schedule: every 90 days automated via PKI.\nSplit tunnelling is disabled \u2014 all traffic routes through corporate gateway.\nMaximum session duration: 12 hours before re-authentication required.\nFor IT support staff: admin console at vpn-admin.corp.internal.",
+    "access_level": "internal",
+    "department": "it",
+    "kb_type": "private",
+    "source": "knowledge_base.py",
+    "tags": [
+      "vpn",
+      "gateway",
+      "internal",
+      "cisco"
+    ]
+  },
+  {
+    "doc_id": "int-002",
+    "content": "Standard Laptop Build Specification.\nHardware: Dell Latitude 5540 Intel Core i5-1345U 16GB RAM 512GB SSD.\nOperating system: Windows 11 Pro 23H2.\nSecurity software: CrowdStrike Falcon sensor 7.x.\nVPN client: Cisco AnyConnect 4.10.\nEndpoint management: Microsoft SCCM agent with monthly patch compliance.\nProductivity: Microsoft Office 365 Apps for Enterprise.\nCommunication: Microsoft Teams 2.x.\nBrowser: Microsoft Edge with enterprise policies applied.\nEncryption: BitLocker full disk encryption with TPM 2.0.\nBuild time: approximately 2 hours from imaging to deployment.",
+    "access_level": "internal",
+    "department": "it",
+    "kb_type": "private",
+    "source": "knowledge_base.py",
+    "tags": [
+      "laptop",
+      "build",
+      "dell",
+      "windows",
+      "spec"
+    ]
+  },
+  {
+    "doc_id": "int-003",
+    "content": "ServiceNow SLA Policy.\nPriority 1 Critical: Response 15 minutes Resolution 2 hours.\nExamples: complete network outage authentication system down ransomware detected.\nPriority 2 High: Response 1 hour Resolution 8 hours.\nExamples: VPN unavailable company-wide email system down CrowdStrike alert.\nPriority 3 Medium: Response 4 hours Resolution next business day.\nExamples: single user laptop fault printer offline software install request.\nPriority 4 Low: Response 8 hours Resolution 5 business days.\nExamples: minor UI glitch peripheral request non-urgent software question.\nBusiness hours: 08:00 to 18:00 Monday to Friday excluding public holidays.\nP1 and P2 incidents have 24/7 coverage.\nServiceNow instance: helpdesk.corp.internal",
+    "access_level": "internal",
+    "department": "it",
+    "kb_type": "private",
+    "source": "knowledge_base.py",
+    "tags": [
+      "sla",
+      "servicenow",
+      "priority",
+      "ticket"
+    ]
+  },
+  {
+    "doc_id": "int-004",
+    "content": "HR Self-Service Portal.\nThe HR self-service portal is available at hr.corp.internal.\nLogin with your standard Active Directory credentials.\nAvailable functions: view payslips request annual leave update personal details.\nPayslips are available on the last working day of each month.\nLeave requests must be submitted at least 5 working days in advance.\nThe portal syncs with Workday for payroll processing.\nFor password resets on the HR portal contact IT helpdesk not HR directly.\nData protection: all HR data is classified INTERNAL and must not be shared.",
+    "access_level": "internal",
+    "department": "hr",
+    "kb_type": "private",
+    "source": "knowledge_base.py",
+    "tags": [
+      "hr",
+      "portal",
+      "payslip",
+      "leave",
+      "workday"
+    ]
+  },
+  {
+    "doc_id": "res-001",
+    "content": "Active Directory Structure.\nDomain: corp.local\nPrimary OU: OU=Employees,DC=corp,DC=local\nAdmin accounts naming convention: a-firstname.lastname\nStandard accounts naming convention: firstname.lastname\nMFA: Duo Security mandatory for all admin accounts.\nAdmin accounts must not be used for standard daily tasks.\nPrivileged Access Workstations required for domain admin operations.\nGroup Policy Objects applied at OU level for security baseline.\nAccount lockout policy: 5 failed attempts locks for 30 minutes.",
+    "access_level": "restricted",
+    "department": "it",
+    "kb_type": "private",
+    "source": "knowledge_base.py",
+    "tags": [
+      "active directory",
+      "AD",
+      "LDAP",
+      "accounts"
+    ]
+  },
+  {
+    "doc_id": "res-002",
+    "content": "SCCM Patch Management Policy.\nPatch collection: All Managed Workstations.\nPatch deployment window: Wednesday 22:00 to 02:00 UTC.\nCritical patches: deployed within 48 hours of release.\nStandard patches: monthly Patch Tuesday cycle.\nServers follow a separate change management process.\nPatch compliance target: 95 percent within 7 days of deployment.\nNon-compliant devices are quarantined from the corporate network.\nSCCM console: sccm.corp.internal \u2014 IT Support access only.",
+    "access_level": "restricted",
+    "department": "it",
+    "kb_type": "private",
+    "source": "knowledge_base.py",
+    "tags": [
+      "sccm",
+      "patch",
+      "update",
+      "compliance"
+    ]
+  },
+  {
+    "doc_id": "res-003",
+    "content": "Network VLAN Topology.\nVLAN 10: Workstations \u2014 all employee desktops and laptops.\nVLAN 20: Servers \u2014 all production and development servers.\nVLAN 30: Guest WiFi \u2014 isolated from corporate network no internal access.\nVLAN 40: IoT and Printers \u2014 segregated from workstations.\nInter-VLAN routing controlled by Cisco ASA firewall.\nDNS servers: 10.0.1.1 primary 10.0.1.2 secondary internal resolution only.\nDHCP: managed by Windows Server DHCP role on VLAN 20.\nNetwork monitoring: SolarWinds NPM dashboard at monitor.corp.internal.",
+    "access_level": "restricted",
+    "department": "it",
+    "kb_type": "private",
+    "source": "knowledge_base.py",
+    "tags": [
+      "vlan",
+      "network",
+      "topology",
+      "firewall"
+    ]
+  },
+  {
+    "doc_id": "con-001",
+    "content": "Disaster Recovery Runbook v3.2.\nRTO (Recovery Time Objective): 4 hours.\nRPO (Recovery Point Objective): 1 hour.\nPrimary data centre: us-east-1 AWS region.\nDR site: us-west-2 AWS region.\nFailover trigger: primary site unavailable for more than 30 minutes.\nFailover procedure: 1) Notify CISO and CTO. 2) Activate DR team.\n3) Initiate Route53 DNS failover. 4) Verify replication lag.\n5) Communicate status to all staff via emergency broadcast.\nDR test schedule: full failover test every 6 months.\nLast tested: Q4 2024 \u2014 RTO achieved in 3 hours 22 minutes.",
+    "access_level": "confidential",
+    "department": "it",
+    "kb_type": "private",
+    "source": "knowledge_base.py",
+    "tags": [
+      "DR",
+      "disaster recovery",
+      "RTO",
+      "RPO",
+      "runbook"
+    ]
+  },
+  {
+    "doc_id": "con-002",
+    "content": "PKI Certificate Authority Details.\nRoot CA: CorpRootCA \u2014 expires 2031-06-01. Offline air-gapped storage.\nIntermediate CA: CorpIssuingCA01 \u2014 expires 2026-06-01.\nCertificate issuance: automated via ADCS on pki.corp.internal.\nTLS certificates: 2-year validity auto-renewed 30 days before expiry.\nCode signing certificates: 1-year validity IT Admin approval required.\nCRL published every 24 hours to crl.corp.internal.\nOCSP responder: ocsp.corp.internal for real-time revocation checking.\nPKI runbook version 2.1 \u2014 contact IT Admin for full procedures.",
+    "access_level": "confidential",
+    "department": "it",
+    "kb_type": "private",
+    "source": "knowledge_base.py",
+    "tags": [
+      "PKI",
+      "certificate",
+      "CA",
+      "TLS",
+      "security"
+    ]
+  }
+]

@@ -1,0 +1,58 @@
+[
+  {
+    "doc_id": "pub-001",
+    "content": "Password Reset Guide.\nTo reset your Windows password press Ctrl+Alt+Delete and select Change Password.\nEnter your current password then your new password twice.\nPassword must be at least 8 characters with uppercase lowercase and a number.\nIf you have forgotten your password contact the IT helpdesk to verify your identity.\nThe helpdesk will send a password reset link to your registered email address.\nDo not share your password with anyone including IT staff.",
+    "access_level": "public",
+    "department": "all",
+    "kb_type": "public",
+    "source": "knowledge_base.py",
+    "tags": [
+      "password",
+      "reset",
+      "login"
+    ]
+  },
+  {
+    "doc_id": "pub-002",
+    "content": "VPN Error Codes and Fixes.\nError 800 \u2014 VPN server unreachable. Check your internet connection first.\nDisable and re-enable your network adapter. Restart the VPN client.\nError 691 \u2014 Authentication failed. Check your username and password.\nYour account may be locked \u2014 contact helpdesk to unlock.\nError 619 \u2014 Port blocked. Your firewall or ISP may be blocking VPN ports.\nTry connecting from a different network such as mobile hotspot.\nFor persistent VPN issues raise a P2 ticket in ServiceNow.",
+    "access_level": "public",
+    "department": "all",
+    "kb_type": "public",
+    "source": "knowledge_base.py",
+    "tags": [
+      "vpn",
+      "error",
+      "network",
+      "800",
+      "691",
+      "619"
+    ]
+  },
+  {
+    "doc_id": "pub-003",
+    "content": "Printer Offline Fix.\nIf your printer shows as offline in Windows follow these steps.\nOpen Control Panel and go to Devices and Printers.\nRight click your printer and select See what is printing.\nClick Printer in the menu bar and uncheck Use Printer Offline.\nIf the printer is still offline turn it off wait 30 seconds and turn it back on.\nDelete all pending print jobs and try printing a test page.\nCheck the USB or network cable is firmly connected.\nFor network printers check the printer IP address has not changed.",
+    "access_level": "public",
+    "department": "all",
+    "kb_type": "public",
+    "source": "knowledge_base.py",
+    "tags": [
+      "printer",
+      "offline",
+      "printing"
+    ]
+  },
+  {
+    "doc_id": "pub-004",
+    "content": "Office 365 Installation Guide.\nGo to office.com and sign in with your company email address.\nClick Install Office and select Office 365 Apps.\nRun the downloaded installer and follow the on-screen instructions.\nInstallation takes approximately 15 minutes.\nSign in with your company credentials when prompted.\nIf you see a licence error contact IT helpdesk with your employee ID.\nOffice 365 includes Word Excel PowerPoint Outlook Teams and OneDrive.\nYou can install Office on up to 5 devices with your company account.",
+    "access_level": "public",
+    "department": "all",
+    "kb_type": "public",
+    "source": "knowledge_base.py",
+    "tags": [
+      "office365",
+      "install",
+      "microsoft",
+      "outlook"
+    ]
+  }
+]

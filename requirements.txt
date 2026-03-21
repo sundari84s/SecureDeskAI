@@ -1,0 +1,14 @@
+fastapi
+uvicorn
+sentence-transformers
+faiss-cpu
+scikit-learn
+datasets
+python-docx
+pydantic
+requests
+numpy
+tqdm
+transformers
+torch
+huggingface-hub
