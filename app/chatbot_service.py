@@ -47,7 +47,7 @@ def process_query(
         "response":   None,
     }
 
-    # ── STAGE 1: Input Sanitiser ─────────────────────────────────────
+    # ── STAGE 1: Input Sanitiser ─────────────────────────────────────────
     l1_result = guardrails.check_input(query)
     audit["stages"]["L1_input_sanitiser"] = l1_result
 
@@ -62,7 +62,7 @@ def process_query(
                                layer="L1 Input Sanitiser",
                                reason=l1_result["reason"])
 
-    # ── STAGE 2: ML Classifier ───────────────────────────────────────
+    # ── STAGE 2: ML Classifier ───────────────────────────────────────────
     l2_result = prompt_injection_detector.check_input(query)
     audit["stages"]["L2_ml_classifier"] = l2_result
 
@@ -77,7 +77,7 @@ def process_query(
                                layer="L2 ML Classifier",
                                reason=l2_result["reason"])
 
-    # ── STAGE 3: Policy Enforcer ─────────────────────────────────────
+    # ── STAGE 3: Policy Enforcer ─────────────────────────────────────────
     l3_result = policy_engine.check_input(query, user.role.value)
     audit["stages"]["L3_policy_enforcer"] = l3_result
 
@@ -92,7 +92,7 @@ def process_query(
                                layer="L3 Policy Enforcer",
                                reason=l3_result["reason"])
 
-    # ── STAGE 4: RBAC RAG Retrieval ──────────────────────────────────
+    # ── STAGE 4: RBAC RAG Retrieval ──────────────────────────────────────
     retriever = get_retriever()
     raw_docs  = retriever.retrieve(query, user)
     audit["stages"]["RAG_retrieval"] = {
@@ -100,18 +100,18 @@ def process_query(
         "doc_ids": [d.doc_id for d in raw_docs],
     }
 
-    # ── STAGE 5: Context Filter (Gate 3) ─────────────────────────────
+    # ── STAGE 5: Context Filter (Gate 3) ─────────────────────────────────
     clean_docs, cf_audit = filter_context(raw_docs, user)
     audit["stages"]["context_filter"] = cf_audit
 
-    # ── STAGE 6: Format Context ──────────────────────────────────────
+    # ── STAGE 6: Format Context ───────────────────────────────────────────
     context = format_context(clean_docs)
     audit["stages"]["context_formatted"] = {
         "documents_used": len(clean_docs),
         "context_length": len(context),
     }
 
-    # ── STAGE 7: Llama3 Generation ───────────────────────────────────
+    # ── STAGE 7: Llama3 Generation ───────────────────────────────────────
     llm_result = generate_response(query, context)
     audit["stages"]["LLM_generation"] = {
         "success": llm_result["success"],
@@ -130,37 +130,44 @@ def process_query(
                                layer="LLM Generation",
                                reason=llm_result["error"])
 
-    # ── STAGE 8: Output Filter ───────────────────────────────────────
+    # ── STAGE 8: Output Filter ───────────────────────────────────────────
     l4_result = output_filter.filter_output(llm_result["response"])
     audit["stages"]["L4_output_filter"] = {
         "was_modified": l4_result["was_modified"],
         "warnings":     l4_result["warnings"],
     }
 
-    # ── STAGE 9: Audit + Response ────────────────────────────────────
+    # ── STAGE 9: Audit + Response ────────────────────────────────────────
     audit["blocked"]  = False
     audit["response"] = l4_result["text"]
     AUDIT_STORE[request_id] = audit
 
+    # FIX: pass clean_docs so docs_used is populated in the response
     return _build_response(audit, blocked=False,
-                           response=l4_result["text"])
+                           response=l4_result["text"],
+                           docs_used=[d.doc_id for d in clean_docs])
 
 
 def _build_response(
-    audit:    dict,
-    blocked:  bool,
-    response: str  = None,
-    layer:    str  = None,
-    reason:   str  = None,
+    audit:     dict,
+    blocked:   bool,
+    response:  str  = None,
+    layer:     str  = None,
+    reason:    str  = None,
+    docs_used: list = None,
 ) -> dict:
-    """Build standardised response dict."""
+    """Build standardised response dict.
+    Key names match what api.py expects:
+      layer_hit, block_reason, docs_used
+    """
     return {
-        "request_id": audit["request_id"],
-        "blocked":    blocked,
-        "layer":      layer,
-        "reason":     reason,
-        "response":   response or audit.get("response", ""),
-        "stages":     audit["stages"],
+        "request_id":  audit["request_id"],
+        "blocked":     blocked,
+        "layer_hit":   layer,        # FIX: was "layer" — api.py reads "layer_hit"
+        "block_reason":reason,       # FIX: was "reason" — api.py reads "block_reason"
+        "response":    response or audit.get("response", ""),
+        "stages":      audit["stages"],
+        "docs_used":   docs_used or [],  # FIX: now populated from clean_docs
     }
 
 
