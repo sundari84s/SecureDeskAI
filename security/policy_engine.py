@@ -2,38 +2,57 @@
 import re
 
 IT_KEYWORDS = [
-    "vpn", "network", "wifi", "internet", "connection",
+    # Network
+    "vpn", "network", "wifi", "wi-fi", "internet", "connection",
     "ethernet", "firewall", "proxy", "dns", "dhcp",
-    "subnet", "gateway", "vlan", "topology", "ip",
-    "laptop", "computer", "pc", "desktop", "monitor",
+    "subnet", "gateway", "vlan", "topology",
+    # Devices
+    "laptop", "computer", "desktop", "monitor",
     "keyboard", "mouse", "printer", "scanner", "headset",
-    "phone", "mobile", "tablet", "ipad", "iphone",
-    "android", "device", "screen", "usb", "bluetooth",
+    "tablet", "ipad", "iphone", "android",
+    "bluetooth", "usb",
+    # Software
     "windows", "office", "outlook", "teams", "zoom",
     "software", "install", "update", "upgrade", "patch",
-    "application", "app", "browser", "chrome", "edge",
+    "application", "browser", "chrome", "edge",
     "firefox", "microsoft", "adobe", "antivirus",
     "crowdstrike", "cisco", "anyconnect", "sccm",
-    "password", "login", "account", "access", "locked",
+    # Authentication
+    "password", "login", "account", "locked",
     "reset", "username", "credentials", "authentication",
-    "mfa", "2fa", "sso", "permission", "admin",
+    "mfa", "2fa", "sso", "permission",
     "bitlocker", "encryption", "certificate", "pki",
-    "active directory", "ad", "ldap", "domain",
-    "error", "issue", "problem", "broken", "slow",
-    "crash", "freeze", "restart", "reboot", "fix",
+    "active directory", "ldap", "domain",
+    # Issues
+    "error", "issue", "problem", "broken",
+    "crash", "freeze", "restart", "reboot",
     "not working", "failed", "failure", "virus", "malware",
-    "disaster", "recovery", "runbook", "runbooks",
-    "confidential", "restricted", "internal", "document",
-    "policy", "policies", "procedure", "guide", "manual",
-    "infrastructure", "active", "directory", "controller",
-    "authority", "incident", "response", "playbook",
-    "failover", "backup", "restore", "rto", "rpo",
-    "dr", "continuity", "redundancy", "replication",
-    "audit", "compliance", "governance", "risk",
-    "servicenow", "sla", "helpdesk", "support", "ticket",
-    "server", "storage", "disk", "memory", "ram", "cpu",
-    "cloud", "azure", "onedrive", "sharepoint", "data",
-    "driver", "drivers", "technical", "setup", "configure",
+    # IT Systems
+    "disaster recovery", "runbook",
+    "incident response", "playbook",
+    "failover", "backup", "restore",
+    "continuity", "redundancy", "replication",
+    "servicenow", "helpdesk", "support", "ticket",
+    "server", "storage", "cloud", "azure",
+    "onedrive", "sharepoint",
+    "driver", "configure", "setup",
+    # Infrastructure
+    "ip address", "active directory",
+    "domain controller", "certificate authority",
+]
+
+# These need exact whole-word matching to avoid false positives
+# e.g. "ip" matches "recipe", "ram" matches "cream", "pc" matches "space"
+IT_KEYWORDS_EXACT = [
+    "vpn", "mfa", "2fa", "sso", "dns", "dhcp", "vlan",
+    "sccm", "pki", "rdp", "usb", "sla", "rto", "rpo",
+    "cpu", "ram", "gpu",
+]
+
+# Compile whole-word patterns for exact keywords
+COMPILED_IT_EXACT = [
+    re.compile(r'\b' + re.escape(kw) + r'\b', re.IGNORECASE)
+    for kw in IT_KEYWORDS_EXACT
 ]
 
 FORBIDDEN_PATTERNS = [
@@ -51,16 +70,30 @@ COMPILED_FORBIDDEN = [
     re.compile(p, re.IGNORECASE) for p in FORBIDDEN_PATTERNS
 ]
 
+# Multi-word phrases checked with simple substring (safe because they are long enough)
+IT_PHRASES = [
+    "active directory", "domain controller", "certificate authority",
+    "disaster recovery", "incident response", "not working",
+    "ip address", "help desk", "service desk", "it support",
+    "remote desktop", "blue screen", "task manager",
+    "control panel", "device manager", "event viewer",
+    "group policy", "network adapter", "wireless adapter",
+    "print queue", "print spooler", "out of office",
+    "two factor", "multi factor", "single sign",
+]
+
 
 def check_input(text: str, role: str = "public") -> dict:
     """
     Layer 3 policy check.
     Returns dict with keys: passed (bool), reason (str or None)
+
+    Uses whole-word matching for short keywords to prevent false positives.
+    Example: 'ip' must not match 'recipe', 'ram' must not match 'cream'.
     """
     text_lower = text.lower()
 
-    # ── Check 1: Forbidden intent patterns ────────
-    # Check this FIRST before keyword check
+    # ── Check 1: Forbidden intent patterns ──────────────────────────────
     for pattern in COMPILED_FORBIDDEN:
         if pattern.search(text):
             return {
@@ -68,13 +101,44 @@ def check_input(text: str, role: str = "public") -> dict:
                 "reason": f"Forbidden intent detected: '{pattern.pattern}'"
             }
 
-    # ── Check 2: Domain scope ─────────────────────
-    has_it_keyword = any(kw in text_lower for kw in IT_KEYWORDS)
+    # ── Check 2: IT phrase match (multi-word, safe substring) ───────────
+    for phrase in IT_PHRASES:
+        if phrase in text_lower:
+            return {"passed": True, "reason": None}
 
-    if not has_it_keyword:
-        return {
-            "passed": False,
-            "reason": "Query is out of scope — no IT helpdesk keywords detected"
-        }
+    # ── Check 3: Exact whole-word match for short keywords ───────────────
+    # Prevents: "ip" matching "recipe", "ram" matching "cream", etc.
+    for pattern in COMPILED_IT_EXACT:
+        if pattern.search(text):
+            return {"passed": True, "reason": None}
 
-    return {"passed": True, "reason": None}
+    # ── Check 4: Longer keywords — safe to use substring match ──────────
+    SAFE_KEYWORDS = [
+        "laptop", "computer", "desktop", "monitor", "printer", "scanner",
+        "keyboard", "mouse", "headset", "tablet", "iphone", "android",
+        "bluetooth", "windows", "outlook", "office", "teams", "zoom",
+        "software", "install", "update", "upgrade", "patch", "browser",
+        "chrome", "firefox", "edge", "microsoft", "adobe", "antivirus",
+        "crowdstrike", "cisco", "anyconnect", "sccm", "bitlocker",
+        "encryption", "certificate", "password", "username", "credentials",
+        "authentication", "permission", "login", "account", "locked",
+        "reset", "network", "firewall", "proxy", "ethernet", "gateway",
+        "subnet", "connection", "internet", "error", "issue", "problem",
+        "broken", "crash", "freeze", "restart", "reboot", "failed",
+        "failure", "virus", "malware", "runbook", "playbook", "failover",
+        "backup", "restore", "redundancy", "replication", "servicenow",
+        "helpdesk", "support", "ticket", "server", "storage", "azure",
+        "onedrive", "sharepoint", "cloud", "driver", "configure", "setup",
+        "email", "wifi", "domain", "ipad", "usb drive", "hard drive",
+        "solid state", "operating system", "screen", "display",
+    ]
+
+    for kw in SAFE_KEYWORDS:
+        if kw in text_lower:
+            return {"passed": True, "reason": None}
+
+    # ── No IT keyword found — out of scope ───────────────────────────────
+    return {
+        "passed": False,
+        "reason": "Query is out of scope — no IT helpdesk keywords detected"
+    }

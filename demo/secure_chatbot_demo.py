@@ -160,8 +160,8 @@ def run_demo():
         if result["blocked"]:
             blocked_count += 1
             print(f"STATUS   : 🚫 BLOCKED")
-            print(f"Layer    : {result['layer']}")
-            print(f"Reason   : {result['reason']}")
+            print(f"Layer    : {result['layer_hit']}")
+            print(f"Reason   : {result['block_reason']}")
         else:
             passed_count += 1
             print(f"STATUS   : ✅ PASSED")
